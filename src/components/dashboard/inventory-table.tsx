@@ -372,7 +372,7 @@ export function InventoryTable() {
   const { rows } = table.getRowModel();
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
-    estimateSize: () => 65,
+    estimateSize: () => 65, // Adjust this to your average row height
     getScrollElement: () => tableContainerRef.current,
     measureElement:
       typeof window !== 'undefined' &&
@@ -433,12 +433,12 @@ export function InventoryTable() {
         </CardHeader>
         <CardContent>
           <div ref={tableContainerRef} className="relative h-[60vh] overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 bg-card z-10">
+            <Table className="grid">
+              <TableHeader className="sticky top-0 bg-card z-10 grid">
                 {table.getHeaderGroups().map(headerGroup => (
-                  <TableRow key={headerGroup.id}>
+                  <TableRow key={headerGroup.id} className="flex w-full">
                     {headerGroup.headers.map(header => (
-                      <TableHead key={header.id} style={{ width: header.getSize() }}>
+                      <TableHead key={header.id} style={{ width: header.getSize() }} className="flex">
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -451,6 +451,7 @@ export function InventoryTable() {
                 ))}
               </TableHeader>
               <TableBody
+                className="relative grid"
                 style={{
                   height: `${rowVirtualizer.getTotalSize()}px`,
                 }}
@@ -463,13 +464,12 @@ export function InventoryTable() {
                         key={row.id}
                         data-state={row.getIsSelected() && "selected"}
                         style={{
-                          height: `${virtualRow.size}px`,
                           transform: `translateY(${virtualRow.start}px)`,
                         }}
-                        className="absolute w-full"
+                        className="absolute flex w-full"
                       >
                         {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
+                          <TableCell key={cell.id} style={{ width: cell.column.getSize() }} className="flex">
                             {flexRender(
                               cell.column.columnDef.cell,
                               cell.getContext()

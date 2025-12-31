@@ -18,19 +18,20 @@ import {
   getFacetedRowModel,
   getFacetedUniqueValues,
   getFilteredRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
   type ColumnFiltersState,
   type SortingState,
 } from "@tanstack/react-table";
-import { useVirtualizer } from "@tanstack/react-virtual";
 
 import type { Medicine } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -266,7 +267,7 @@ export function InventoryTable() {
       {
         accessorKey: 'id',
         header: 'Sr No',
-        cell: info => info.row.index + 1,
+        cell: info => table.getState().pagination.pageIndex * table.getState().pagination.pageSize + info.row.index + 1,
         size: 60,
       },
       {
@@ -363,22 +364,10 @@ export function InventoryTable() {
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
     getFacetedRowModel: getFacetedRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
     getFacetedMinMaxValues: getFacetedMinMaxValues(),
-  });
-
-  const tableContainerRef = React.useRef<HTMLDivElement>(null);
-  const { rows } = table.getRowModel();
-  const rowVirtualizer = useVirtualizer({
-    count: rows.length,
-    estimateSize: () => 65, // Adjust this to your average row height
-    getScrollElement: () => tableContainerRef.current,
-    measureElement:
-      typeof window !== 'undefined' &&
-      navigator.userAgent.indexOf('Firefox') === -1
-        ? element => element?.getBoundingClientRect().height
-        : undefined,
   });
 
   const allVendors = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.vendor).filter(Boolean))], [appData.sheets]);
@@ -432,13 +421,13 @@ export function InventoryTable() {
           </div>
         </CardHeader>
         <CardContent>
-          <div ref={tableContainerRef} className="relative h-[60vh] overflow-auto">
-            <Table className="grid">
-              <TableHeader className="sticky top-0 bg-card z-10 grid">
+          <div className="relative overflow-auto">
+            <Table>
+              <TableHeader>
                 {table.getHeaderGroups().map(headerGroup => (
-                  <TableRow key={headerGroup.id} className="flex w-full">
+                  <TableRow key={headerGroup.id}>
                     {headerGroup.headers.map(header => (
-                      <TableHead key={header.id} style={{ width: header.getSize() }} className="flex">
+                      <TableHead key={header.id} style={{ width: header.getSize() !== 0 ? header.getSize() : undefined }}>
                         {header.isPlaceholder
                           ? null
                           : flexRender(
@@ -450,35 +439,20 @@ export function InventoryTable() {
                   </TableRow>
                 ))}
               </TableHeader>
-              <TableBody
-                className="relative grid"
-                style={{
-                  height: `${rowVirtualizer.getTotalSize()}px`,
-                }}
-              >
-                {rowVirtualizer.getVirtualItems().length > 0 ? (
-                  rowVirtualizer.getVirtualItems().map(virtualRow => {
-                    const row = rows[virtualRow.index];
-                    return (
-                      <TableRow
-                        key={row.id}
-                        data-state={row.getIsSelected() && "selected"}
-                        style={{
-                          transform: `translateY(${virtualRow.start}px)`,
-                        }}
-                        className="absolute flex w-full"
-                      >
-                        {row.getVisibleCells().map(cell => (
-                          <TableCell key={cell.id} style={{ width: cell.column.getSize() }} className="flex">
-                            {flexRender(
-                              cell.column.columnDef.cell,
-                              cell.getContext()
-                            )}
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    );
-                  })
+              <TableBody>
+                {table.getRowModel().rows?.length ? (
+                  table.getRowModel().rows.map(row => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                    >
+                      {row.getVisibleCells().map(cell => (
+                        <TableCell key={cell.id} style={{ width: cell.column.getSize() !== 0 ? cell.column.getSize() : undefined }}>
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
                 ) : (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center">
@@ -490,6 +464,30 @@ export function InventoryTable() {
             </Table>
           </div>
         </CardContent>
+        <CardFooter className="flex items-center justify-between">
+            <div className="text-sm text-muted-foreground">
+                Page {table.getState().pagination.pageIndex + 1} of{" "}
+                {table.getPageCount()}
+            </div>
+            <div className="flex items-center space-x-2">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => table.previousPage()}
+                    disabled={!table.getCanPreviousPage()}
+                >
+                    Previous
+                </Button>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => table.nextPage()}
+                    disabled={!table.getCanNextPage()}
+                >
+                    Next
+                </Button>
+            </div>
+        </CardFooter>
       </Card>
       
       <MedicineFormDialog
@@ -504,3 +502,5 @@ export function InventoryTable() {
     </>
   );
 }
+
+    

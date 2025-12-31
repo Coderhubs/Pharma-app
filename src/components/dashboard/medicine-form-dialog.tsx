@@ -160,7 +160,7 @@ export function MedicineFormDialog({
                 <FormItem>
                   <FormLabel>Item Name</FormLabel>
                   <FormControl>
-                    <>
+                    <div>
                       <Input
                         placeholder="e.g., Paracetamol 500mg"
                         {...field}
@@ -171,7 +171,7 @@ export function MedicineFormDialog({
                           <option key={name} value={name} />
                         ))}
                       </datalist>
-                    </>
+                    </div>
                   </FormControl>
                   <FormMessage />
                 </FormItem>

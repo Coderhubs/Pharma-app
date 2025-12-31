@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import * as xlsx from "xlsx";
 import {
   ChevronLeft,
   ChevronRight,
@@ -52,12 +53,16 @@ import { Badge } from "../ui/badge";
 
 const ITEMS_PER_PAGE = 8;
 
+type VendorMap = { [medicineName: string]: string };
+
 export function InventoryTable({ data }: { data: Medicine[] }) {
   const { toast } = useToast();
   const [search, setSearch] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
+  const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const filteredData = data.filter(
     (item) =>
@@ -91,6 +96,52 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
     });
   };
 
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = xlsx.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[sheetName];
+          const json = xlsx.utils.sheet_to_json<{ name: string; vendor: string }>(worksheet);
+
+          const newVendorMap: VendorMap = {};
+          json.forEach(row => {
+            if (row.name && row.vendor) {
+              newVendorMap[row.name.toLowerCase()] = row.vendor;
+            }
+          });
+
+          setVendorMap(prevMap => ({ ...prevMap, ...newVendorMap }));
+
+          toast({
+            title: "Import Successful",
+            description: "Medicine and vendor data has been extracted from the Excel file.",
+          });
+        } catch (error) {
+          console.error("Error parsing Excel file:", error);
+          toast({
+            variant: "destructive",
+            title: "Import Error",
+            description: "Could not read or parse the Excel file. Please check the format.",
+          });
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+    // Reset file input to allow re-uploading the same file
+    if(event.target) {
+        event.target.value = "";
+    }
+  };
+
   return (
     <>
       <Card>
@@ -110,9 +161,10 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
               />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline">
+              <Button variant="outline" onClick={handleImportClick}>
                 <Upload className="mr-2 h-4 w-4" /> Import Excel
               </Button>
+              <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept=".xlsx, .xls" />
               <Button onClick={handleAdd}>
                 <Plus className="mr-2 h-4 w-4" /> Add Item
               </Button>
@@ -238,6 +290,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         medicine={selectedMedicine}
+        vendorMap={vendorMap}
       />
     </>
   );

@@ -40,35 +40,54 @@ type MedicineFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   medicine?: Medicine;
+  vendorMap?: { [medicineName: string]: string };
 };
 
-export function MedicineFormDialog({ open, onOpenChange, medicine }: MedicineFormDialogProps) {
+export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {} }: MedicineFormDialogProps) {
   const { toast } = useToast();
   const isEditMode = !!medicine;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      vendor: "",
+      quantity: 0,
+      price: 0,
+      expiryDate: "",
+    }
   });
 
+  const watchedName = form.watch("name");
+
   React.useEffect(() => {
-    if (medicine && open) {
-      form.reset({
-        name: medicine.name,
-        description: medicine.description,
-        vendor: medicine.vendor,
-        quantity: medicine.quantity,
-        price: medicine.price,
-        expiryDate: medicine.expiryDate,
-      });
-    } else if (!medicine && open) {
-      form.reset({
-        name: "",
-        description: "",
-        vendor: "",
-        quantity: 0,
-        price: 0,
-        expiryDate: "",
-      });
+    if (watchedName && vendorMap[watchedName.toLowerCase()]) {
+      form.setValue("vendor", vendorMap[watchedName.toLowerCase()]);
+    }
+  }, [watchedName, vendorMap, form]);
+
+  React.useEffect(() => {
+    if (open) {
+      if (medicine) {
+        form.reset({
+          name: medicine.name,
+          description: medicine.description,
+          vendor: medicine.vendor,
+          quantity: medicine.quantity,
+          price: medicine.price,
+          expiryDate: medicine.expiryDate,
+        });
+      } else {
+        form.reset({
+          name: "",
+          description: "",
+          vendor: "",
+          quantity: 0,
+          price: 0,
+          expiryDate: "",
+        });
+      }
     }
   }, [medicine, open, form]);
 
@@ -88,7 +107,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine }: MedicineFor
         <DialogHeader>
           <DialogTitle className="font-headline">{isEditMode ? "Edit Medicine" : "Add New Medicine"}</DialogTitle>
           <DialogDescription>
-            {isEditMode ? `Editing details for ${medicine.name}.` : 'Fill in the details for the new item.'}
+            {isEditMode ? `Editing details for ${medicine?.name}.` : 'Fill in the details for the new item.'}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>

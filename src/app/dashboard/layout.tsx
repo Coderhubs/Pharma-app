@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, LogOut, Bot } from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 
 import {
   SidebarProvider,
@@ -30,8 +30,6 @@ export default function DashboardLayout({
     switch (pathname) {
       case '/dashboard':
         return 'Inventory Dashboard';
-      case '/dashboard/demand-report':
-        return 'Demand Report';
       default:
         return 'Dashboard';
     }
@@ -59,18 +57,6 @@ export default function DashboardLayout({
                 <Link href="/dashboard">
                   <LayoutDashboard />
                   <span>Inventory</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip="Demand Report"
-                isActive={pathname === "/dashboard/demand-report"}
-              >
-                <Link href="/dashboard/demand-report">
-                  <Bot />
-                  <span>Demand Report</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

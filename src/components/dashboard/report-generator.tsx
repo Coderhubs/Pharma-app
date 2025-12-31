@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useAction } from "react-hook-form";
+import { useForm } from "react-hook-form";
+import { useActionState } from "react";
 import { z } from "zod";
 import { Bot, Sparkles, FileText, Loader2 } from "lucide-react";
 
@@ -24,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { generateDemandReport } from "@/ai/flows/generate-demand-report";
+import { generateDemandReport, GenerateDemandReportOutput } from "@/ai/flows/generate-demand-report";
 import React from "react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -47,6 +48,11 @@ const exampleSalesData = JSON.stringify(
   2
 );
 
+type ActionState = {
+    data: GenerateDemandReportOutput | null;
+    error: string | null;
+}
+
 export function ReportGenerator() {
   const { toast } = useToast();
   const [generatedReport, setGeneratedReport] = React.useState<string | null>(null);
@@ -59,29 +65,42 @@ export function ReportGenerator() {
     },
   });
 
-  const { isExecuting, execute } = useAction(generateDemandReport, {
-    onSuccess: (data) => {
-      setGeneratedReport(data.report);
-      toast({
-        title: "Report Generated!",
-        description: "Your demand report is ready.",
-      });
+  const [state, formAction, isPending] = useActionState<ActionState, FormData>(
+    async (previousState, formData) => {
+      const values = {
+        salesData: formData.get('salesData') as string,
+        reportType: formData.get('reportType') as "low-stock" | "vendor-summary" | "product-trends",
+      };
+      try {
+        const data = await generateDemandReport(values);
+        setGeneratedReport(data.report);
+        toast({
+          title: "Report Generated!",
+          description: "Your demand report is ready.",
+        });
+        return { data, error: null };
+      } catch (error) {
+        console.error(error);
+        const errorMessage = error instanceof Error ? error.message : "Failed to generate report. Please try again.";
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: errorMessage,
+        });
+        return { data: null, error: errorMessage };
+      }
     },
-    onError: (error) => {
-      console.error(error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to generate report. Please try again.",
-      });
-    }
-  });
+    { data: null, error: null }
+  );
 
-
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = () => {
     setGeneratedReport(null);
-    execute(values);
-  }
+    const formData = new FormData();
+    const values = form.getValues();
+    formData.append('salesData', values.salesData);
+    formData.append('reportType', values.reportType);
+    formAction(formData);
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -124,6 +143,7 @@ export function ReportGenerator() {
                     <Select
                       onValueChange={field.onChange}
                       defaultValue={field.value}
+                      name={field.name}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -140,8 +160,8 @@ export function ReportGenerator() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full font-bold" disabled={isExecuting}>
-                {isExecuting ? (
+              <Button type="submit" className="w-full font-bold" disabled={isPending}>
+                {isPending ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
                 ) : (
                     <><Sparkles className="mr-2 h-4 w-4" /> Generate Report</>
@@ -160,7 +180,7 @@ export function ReportGenerator() {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex-1">
-            {isExecuting ? (
+            {isPending ? (
                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                     <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
                     <p className="font-semibold">AI is analyzing data...</p>

@@ -71,8 +71,23 @@ export function ReportGenerator() {
         salesData: formData.get('salesData') as string,
         reportType: formData.get('reportType') as "low-stock" | "vendor-summary" | "product-trends",
       };
+      
+      const validation = formSchema.safeParse(values);
+      if (!validation.success) {
+        // This is a simple way to show validation errors.
+        // A more robust solution might involve mapping errors to form fields.
+        const errorMessage = validation.error.errors.map(e => e.message).join(', ');
+        toast({
+            variant: "destructive",
+            title: "Validation Error",
+            description: errorMessage,
+        });
+        return { data: null, error: errorMessage };
+      }
+
+      setGeneratedReport(null);
       try {
-        const data = await generateDemandReport(values);
+        const data = await generateDemandReport(validation.data);
         setGeneratedReport(data.report);
         toast({
           title: "Report Generated!",
@@ -92,16 +107,7 @@ export function ReportGenerator() {
     },
     { data: null, error: null }
   );
-
-  const onSubmit = () => {
-    setGeneratedReport(null);
-    const formData = new FormData();
-    const values = form.getValues();
-    formData.append('salesData', values.salesData);
-    formData.append('reportType', values.reportType);
-    formAction(formData);
-  };
-
+  
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
       <Card>
@@ -113,7 +119,7 @@ export function ReportGenerator() {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form action={formAction} className="space-y-6">
               <FormField
                 control={form.control}
                 name="salesData"

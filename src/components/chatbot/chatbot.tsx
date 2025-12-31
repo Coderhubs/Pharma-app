@@ -23,10 +23,11 @@ import {
 } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { generateChatResponse, ChatResponse } from "@/ai/flows/generate-chat-response";
+import { generateChatResponse } from "@/ai/flows/generate-chat-response";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar";
 import { cn } from "@/lib/utils";
+import type { ChatResponse } from "@/lib/types";
 
 const formSchema = z.object({
   message: z.string().min(1, "Message cannot be empty."),

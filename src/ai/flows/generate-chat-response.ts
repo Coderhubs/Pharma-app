@@ -1,17 +1,12 @@
 'use server';
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
-
-export const ChatInputSchema = z.object({
-  message: z.string().describe('The user\'s message to the chatbot.'),
-});
-export type ChatInput = z.infer<typeof ChatInputSchema>;
-
-export const ChatResponseSchema = z.object({
-  message: z.string().describe('The chatbot\'s response.'),
-});
-export type ChatResponse = z.infer<typeof ChatResponseSchema>;
+import {
+  ChatInputSchema,
+  ChatResponseSchema,
+  type ChatInput,
+  type ChatResponse,
+} from '@/lib/types';
 
 const chatPrompt = ai.definePrompt({
   name: 'chatPrompt',
@@ -23,9 +18,9 @@ const chatPrompt = ai.definePrompt({
   User message: {{{message}}}`,
 });
 
-export const generateChatResponse = ai.defineFlow(
+const generateChatResponseFlow = ai.defineFlow(
   {
-    name: 'generateChatResponse',
+    name: 'generateChatResponseFlow',
     inputSchema: ChatInputSchema,
     outputSchema: ChatResponseSchema,
   },
@@ -37,3 +32,9 @@ export const generateChatResponse = ai.defineFlow(
     return output;
   }
 );
+
+export async function generateChatResponse(
+  input: ChatInput
+): Promise<ChatResponse> {
+  return generateChatResponseFlow(input);
+}

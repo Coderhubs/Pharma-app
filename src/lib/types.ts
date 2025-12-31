@@ -28,3 +28,13 @@ export const GenerateDemandReportOutputSchema = z.object({
 export type GenerateDemandReportOutput = z.infer<
   typeof GenerateDemandReportOutputSchema
 >;
+
+export const ChatInputSchema = z.object({
+  message: z.string().describe("The user's message to the chatbot."),
+});
+export type ChatInput = z.infer<typeof ChatInputSchema>;
+
+export const ChatResponseSchema = z.object({
+  message: z.string().describe("The chatbot's response."),
+});
+export type ChatResponse = z.infer<typeof ChatResponseSchema>;

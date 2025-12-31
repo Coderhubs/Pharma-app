@@ -28,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import React from "react";
 
 const formSchema = z.object({
+  id: z.string(),
   name: z.string().min(3, "Name must be at least 3 characters."),
   description: z.string().optional(),
   vendor: z.string().min(2, "Vendor is required."),
@@ -41,15 +42,17 @@ type MedicineFormDialogProps = {
   onOpenChange: (open: boolean) => void;
   medicine?: Medicine;
   vendorMap?: { [medicineName: string]: string };
+  onSave: (medicine: Medicine) => void;
 };
 
-export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {} }: MedicineFormDialogProps) {
+export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {}, onSave }: MedicineFormDialogProps) {
   const { toast } = useToast();
   const isEditMode = !!medicine;
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      id: "",
       name: "",
       description: "",
       vendor: "",
@@ -71,6 +74,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
     if (open) {
       if (medicine) {
         form.reset({
+          id: medicine.id,
           name: medicine.name,
           description: medicine.description,
           vendor: medicine.vendor,
@@ -80,20 +84,20 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
         });
       } else {
         form.reset({
+          id: "",
           name: "",
           description: "",
           vendor: "",
           quantity: 0,
           price: 0,
-          expiryDate: "",
+          expiryDate: new Date().toISOString().split('T')[0],
         });
       }
     }
   }, [medicine, open, form]);
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // Mock API call
-    console.log(values);
+    onSave(values);
     toast({
       title: `Success: ${isEditMode ? 'Updated' : 'Created'}`,
       description: `Medicine "${values.name}" has been successfully ${isEditMode ? 'updated' : 'added'}.`,

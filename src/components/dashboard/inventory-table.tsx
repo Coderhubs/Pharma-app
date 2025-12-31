@@ -55,8 +55,9 @@ const ITEMS_PER_PAGE = 8;
 
 type VendorMap = { [medicineName: string]: string };
 
-export function InventoryTable({ data }: { data: Medicine[] }) {
+export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
   const { toast } = useToast();
+  const [inventoryData, setInventoryData] = React.useState<Medicine[]>(initialData);
   const [search, setSearch] = React.useState("");
   const [currentPage, setCurrentPage] = React.useState(1);
   const [isFormOpen, setIsFormOpen] = React.useState(false);
@@ -64,7 +65,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
   const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  const filteredData = data.filter(
+  const filteredData = inventoryData.filter(
     (item) =>
       item.name.toLowerCase().includes(search.toLowerCase()) ||
       item.vendor.toLowerCase().includes(search.toLowerCase()) ||
@@ -88,8 +89,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
   };
 
   const handleDelete = (id: string) => {
-    // Mock delete
-    console.log(`Deleting medicine ${id}`);
+    setInventoryData(prevData => prevData.filter(item => item.id !== id));
     toast({
       title: "Success",
       description: `Medicine with ID ${id} has been deleted.`,
@@ -110,20 +110,31 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
           const workbook = xlsx.read(data, { type: 'array' });
           const sheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[sheetName];
-          const json = xlsx.utils.sheet_to_json<{ name: string; vendor: string }>(worksheet);
+          const json = xlsx.utils.sheet_to_json<any>(worksheet);
 
           const newVendorMap: VendorMap = {};
-          json.forEach(row => {
+          const importedMedicines: Medicine[] = json.map((row, index) => {
             if (row.name && row.vendor) {
               newVendorMap[row.name.toLowerCase()] = row.vendor;
             }
+            return {
+                id: row.id || `MED_IMPORT_${Date.now()}_${index}`,
+                name: row.name || 'N/A',
+                description: row.description || '',
+                vendor: row.vendor || 'N/A',
+                quantity: !isNaN(Number(row.quantity)) ? Number(row.quantity) : 0,
+                price: !isNaN(Number(row.price)) ? Number(row.price) : 0,
+                expiryDate: row.expiryDate instanceof Date ? row.expiryDate.toISOString().split('T')[0] : (row.expiryDate || 'N/A'),
+            };
           });
 
+          setInventoryData(importedMedicines);
           setVendorMap(prevMap => ({ ...prevMap, ...newVendorMap }));
+          setCurrentPage(1);
 
           toast({
             title: "Import Successful",
-            description: "Medicine and vendor data has been extracted from the Excel file.",
+            description: `${importedMedicines.length} medicine(s) have been imported from the Excel file.`,
           });
         } catch (error) {
           console.error("Error parsing Excel file:", error);
@@ -139,6 +150,17 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
     // Reset file input to allow re-uploading the same file
     if(event.target) {
         event.target.value = "";
+    }
+  };
+
+  const handleSave = (medicine: Medicine) => {
+    if (selectedMedicine) {
+      // Edit
+      setInventoryData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
+    } else {
+      // Add
+      const newMedicine = { ...medicine, id: `MED${Date.now()}` };
+      setInventoryData(prevData => [newMedicine, ...prevData]);
     }
   };
 
@@ -194,7 +216,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
                       <TableCell className="hidden md:table-cell">{item.vendor}</TableCell>
                       <TableCell className="text-right">
                         {item.quantity < 100 ? (
-                          <Badge variant="destructive">{item.quantity}</Badge>
+                          <Badge variant={item.quantity <= 0 ? "destructive" : "secondary"}>{item.quantity}</Badge>
                         ) : (
                           item.quantity
                         )}
@@ -260,7 +282,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
           </div>
           <div className="flex items-center justify-between pt-4">
             <div className="text-xs text-muted-foreground">
-              Showing page {currentPage} of {totalPages}
+              Page {totalPages > 0 ? currentPage : 0} of {totalPages}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -277,7 +299,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
                 onClick={() =>
                   setCurrentPage((p) => Math.min(totalPages, p + 1))
                 }
-                disabled={currentPage === totalPages}
+                disabled={currentPage === totalPages || totalPages === 0}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
@@ -291,6 +313,7 @@ export function InventoryTable({ data }: { data: Medicine[] }) {
         onOpenChange={setIsFormOpen}
         medicine={selectedMedicine}
         vendorMap={vendorMap}
+        onSave={handleSave}
       />
     </>
   );

@@ -7,7 +7,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <InventoryTable data={inventoryData} />
+      <InventoryTable initialData={inventoryData} />
     </div>
   );
 }

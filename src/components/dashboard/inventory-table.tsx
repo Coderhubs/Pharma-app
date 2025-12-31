@@ -10,6 +10,20 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import {
+  flexRender,
+  getCoreRowModel,
+  getFacetedMinMaxValues,
+  getFacetedRowModel,
+  getFacetedUniqueValues,
+  getFilteredRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type ColumnFiltersState,
+  type SortingState,
+} from "@tanstack/react-table";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
 import type { Medicine } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -49,20 +63,17 @@ import { MedicineFormDialog } from "./medicine-form-dialog";
 
 type VendorMap = { [medicineName: string]: string };
 
-export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
+export function InventoryTable() {
   const { toast } = useToast();
-  const [inventoryData, setInventoryData] = React.useState<Medicine[]>(initialData);
-  const [search, setSearch] = React.useState("");
+  const [data, setData] = React.useState<Medicine[]>([]);
+  const [sorting, setSorting] = React.useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
+  const [globalFilter, setGlobalFilter] = React.useState("");
+
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
   const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
-
-  const filteredData = inventoryData.filter(
-    (item) =>
-      item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.vendor.toLowerCase().includes(search.toLowerCase())
-  );
 
   const handleEdit = (medicine: Medicine) => {
     setSelectedMedicine(medicine);
@@ -75,7 +86,7 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
   };
 
   const handleDelete = (id: string) => {
-    setInventoryData(prevData => prevData.filter(item => item.id !== id));
+    setData(prevData => prevData.filter(item => item.id !== id));
     toast({
       title: "Success",
       description: `Medicine item has been deleted.`,
@@ -116,7 +127,7 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
             };
           });
 
-          setInventoryData(importedMedicines);
+          setData(importedMedicines);
           setVendorMap(prevMap => ({ ...prevMap, ...newVendorMap }));
 
           toast({
@@ -134,7 +145,6 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
       };
       reader.readAsArrayBuffer(file);
     }
-    // Reset file input to allow re-uploading the same file
     if(event.target) {
         event.target.value = "";
     }
@@ -142,14 +152,131 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
 
   const handleSave = (medicine: Medicine) => {
     if (selectedMedicine) {
-      // Edit
-      setInventoryData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
+      setData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
     } else {
-      // Add
-      const newMedicine = { ...medicine, id: `${inventoryData.length + 1}` };
-      setInventoryData(prevData => [newMedicine, ...prevData]);
+      const newMedicine = { ...medicine, id: `NEW_${Date.now()}` };
+      setData(prevData => [newMedicine, ...prevData]);
     }
   };
+  
+  const columns = React.useMemo<ColumnDef<Medicine, any>[]>(
+    () => [
+      {
+        accessorKey: 'id',
+        header: 'Sr No',
+        cell: info => info.row.index + 1,
+        size: 60,
+      },
+      {
+        accessorKey: 'name',
+        header: 'Item Name / Description',
+        size: 250,
+      },
+      {
+        accessorKey: 'vendor',
+        header: 'Vendor Name',
+        size: 200,
+      },
+      {
+        accessorKey: 'requiredQuantity',
+        header: 'Required Quantity',
+        size: 150,
+      },
+      {
+        accessorKey: 'urgency',
+        header: 'Urgency',
+        size: 120,
+      },
+      {
+        accessorKey: 'remarks',
+        header: 'Remarks',
+        size: 250,
+      },
+      {
+        id: 'actions',
+        size: 80,
+        cell: ({ row }) => {
+          const item = row.original;
+          return (
+            <div className="flex justify-end">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    aria-haspopup="true"
+                    size="icon"
+                    variant="ghost"
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                    <span className="sr-only">Toggle menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => handleEdit(item)}>
+                    <FilePenLine className="mr-2 h-4 w-4" /> Edit
+                  </DropdownMenuItem>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        <span>Delete</span>
+                      </DropdownMenuItem>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This action cannot be undone. This will permanently delete the item "{item.name}".
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDelete(item.id)}>
+                          Continue
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+      },
+    ],
+    [handleDelete, handleEdit]
+  );
+  
+  const table = useReactTable({
+    data,
+    columns,
+    state: {
+      sorting,
+      columnFilters,
+      globalFilter,
+    },
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    onGlobalFilterChange: setGlobalFilter,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFacetedRowModel: getFacetedRowModel(),
+    getFacetedUniqueValues: getFacetedUniqueValues(),
+    getFacetedMinMaxValues: getFacetedMinMaxValues(),
+  });
+
+  const tableContainerRef = React.useRef<HTMLDivElement>(null);
+  const { rows } = table.getRowModel();
+  const rowVirtualizer = useVirtualizer({
+    count: rows.length,
+    estimateSize: () => 65, // Adjust this to your row height
+    getScrollElement: () => tableContainerRef.current,
+    measureElement:
+      typeof window !== 'undefined' &&
+      navigator.userAgent.indexOf('Firefox') === -1
+        ? element => element?.getBoundingClientRect().height
+        : undefined,
+  });
 
   return (
     <>
@@ -160,11 +287,11 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
-                placeholder="Search by name, vendor..."
+                placeholder="Search all columns..."
                 className="w-full rounded-lg bg-background pl-8 md:w-[200px] lg:w-[320px]"
-                value={search}
+                value={globalFilter}
                 onChange={(e) => {
-                  setSearch(e.target.value);
+                  setGlobalFilter(e.target.value);
                 }}
               />
             </div>
@@ -180,79 +307,56 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div ref={tableContainerRef} className="relative h-[60vh] overflow-auto">
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[80px]">Sr No</TableHead>
-                  <TableHead>Item Name / Description</TableHead>
-                  <TableHead>Vendor Name</TableHead>
-                  <TableHead>Required Quantity</TableHead>
-                  <TableHead>Urgency</TableHead>
-                  <TableHead>Remarks</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
+              <TableHeader className="sticky top-0 bg-card z-10">
+                {table.getHeaderGroups().map(headerGroup => (
+                  <TableRow key={headerGroup.id}>
+                    {headerGroup.headers.map(header => (
+                      <TableHead key={header.id} style={{ width: header.getSize() }}>
+                        {header.isPlaceholder
+                          ? null
+                          : flexRender(
+                              header.column.columnDef.header,
+                              header.getContext()
+                            )}
+                      </TableHead>
+                    ))}
+                  </TableRow>
+                ))}
               </TableHeader>
-              <TableBody>
-                {filteredData.length > 0 ? (
-                  filteredData.map((item, index) => (
-                    <TableRow key={item.id}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell>{item.vendor}</TableCell>
-                      <TableCell>{item.requiredQuantity}</TableCell>
-                      <TableCell>{item.urgency}</TableCell>
-                      <TableCell>{item.remarks}</TableCell>
-                      <TableCell>
-                        <div className="flex justify-end">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                aria-haspopup="true"
-                                size="icon"
-                                variant="ghost"
-                              >
-                                <MoreVertical className="h-4 w-4" />
-                                <span className="sr-only">Toggle menu</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => handleEdit(item)}>
-                                <FilePenLine className="mr-2 h-4 w-4" /> Edit
-                              </DropdownMenuItem>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                                    <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                                    <span className="text-destructive">Delete</span>
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This action cannot be undone. This will permanently delete the item "{item.name}".
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDelete(item.id)}>
-                                      Continue
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+              <TableBody
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                }}
+              >
+                {rowVirtualizer.getVirtualItems().length > 0 ? (
+                  rowVirtualizer.getVirtualItems().map(virtualRow => {
+                    const row = rows[virtualRow.index];
+                    return (
+                      <TableRow
+                        key={row.id}
+                        data-state={row.getIsSelected() && "selected"}
+                        style={{
+                          height: `${virtualRow.size}px`,
+                          transform: `translateY(${virtualRow.start}px)`,
+                        }}
+                        className="absolute w-full"
+                      >
+                        {row.getVisibleCells().map(cell => (
+                          <TableCell key={cell.id} style={{ width: cell.column.getSize() }}>
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext()
+                            )}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    );
+                  })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
+                    <TableCell colSpan={columns.length} className="h-24 text-center">
                       No results found.
                     </TableCell>
                   </TableRow>

@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, LayoutDashboard, LogOut } from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 
 import {
   SidebarProvider,
@@ -51,18 +51,6 @@ export default function DashboardLayout({
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip="Reports"
-                isActive={pathname === "/dashboard/reports"}
-              >
-                <Link href="/dashboard/reports">
-                  <FileText />
-                  <span>AI Reports</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className="group-data-[collapsible=icon]:p-2 group-data-[collapsible=icon]:justify-center">
@@ -87,7 +75,7 @@ export default function DashboardLayout({
         <header className="flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 sticky top-0 z-10 md:h-16">
           <SidebarTrigger className="md:hidden" />
           <h1 className="text-xl font-semibold font-headline">
-            {pathname === "/dashboard" ? "Inventory Dashboard" : "Demand Reports"}
+            Inventory Dashboard
           </h1>
         </header>
         <main className="flex-1 p-4 md:p-6">{children}</main>

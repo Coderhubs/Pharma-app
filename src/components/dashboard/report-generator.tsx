@@ -4,14 +4,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useActionState } from "react";
 import { z } from "zod";
-import { Bot, Sparkles, FileText, Loader2 } from "lucide-react";
+import { Bot, Sparkles, FileText, Loader2, RefreshCw } from "lucide-react";
 import React from "react";
 
 import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -25,15 +24,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
 import { generateDemandReport, GenerateDemandReportOutput } from "@/ai/flows/generate-demand-report";
 import { useToast } from "@/hooks/use-toast";
 import type { Medicine } from "@/lib/types";
 
+// The form no longer needs the large salesData field.
 const formSchema = z.object({
-  salesData: z.string().min(10, {
-    message: "Sales data must be provided.",
-  }),
   reportType: z.enum(["low-stock", "vendor-summary", "product-trends"]),
 });
 
@@ -54,8 +50,6 @@ export function ReportGenerator() {
         const parsedData: { sheets: { [key: string]: Medicine[] } } = JSON.parse(savedData);
         const allItems = Object.values(parsedData.sheets).flat();
         
-        // Adapt the inventory data to something the AI can analyze as "sales".
-        // We'll use 'requiredQuantity' as a proxy for sales velocity or demand.
         const salesData = allItems.map(item => ({
             medicineName: item.name,
             requiredQuantity: item.requiredQuantity,
@@ -76,20 +70,14 @@ export function ReportGenerator() {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      salesData: "", // Will be set in useEffect
       reportType: "product-trends",
     },
   });
-
-  React.useEffect(() => {
-    form.setValue('salesData', getInventoryData());
-  }, [form]);
 
 
   const [state, formAction, isPending] = useActionState<ActionState, FormData>(
     async (previousState, formData) => {
       const values = {
-        salesData: formData.get('salesData') as string,
         reportType: formData.get('reportType') as "low-stock" | "vendor-summary" | "product-trends",
       };
       
@@ -106,7 +94,9 @@ export function ReportGenerator() {
 
       setGeneratedReport(null);
       try {
-        const data = await generateDemandReport(validation.data);
+        // We still need to get the data here on the client to pass to the action.
+        const salesData = getInventoryData();
+        const data = await generateDemandReport({ ...validation.data, salesData });
         setGeneratedReport(data.report);
         toast({
           title: "Report Generated!",
@@ -139,26 +129,9 @@ export function ReportGenerator() {
         <CardContent>
           <Form {...form}>
             <form action={formAction} className="space-y-6">
-              <FormField
-                control={form.control}
-                name="salesData"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Inventory Data (from all sheets)</FormLabel>
-                    <FormControl>
-                      <Textarea
-                        placeholder="Your inventory data will be loaded here..."
-                        className="h-48 font-code text-xs"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormDescription>
-                      This data is automatically loaded from all your inventory sheets.
-                    </FormDescription>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <p className="text-sm text-muted-foreground">
+                The AI will automatically analyze the inventory data from all of your sheets to generate the selected report.
+              </p>
               <FormField
                 control={form.control}
                 name="reportType"
@@ -192,9 +165,6 @@ export function ReportGenerator() {
                     ) : (
                         <><Sparkles className="mr-2 h-4 w-4" /> Generate Report</>
                     )}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={() => form.setValue('salesData', getInventoryData())}>
-                    Refresh Data
                   </Button>
                </div>
             </form>

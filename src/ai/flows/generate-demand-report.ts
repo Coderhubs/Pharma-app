@@ -11,10 +11,22 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+// Define a tool for the AI to get inventory data
+const getInventoryData = ai.defineTool(
+  {
+    name: 'getInventoryData',
+    description: 'Retrieves the current pharmacy inventory data.',
+    inputSchema: z.object({}),
+    outputSchema: z.any(),
+  },
+  async (input, context) => {
+    // The data is passed through the context from the flow
+    return context.inventoryData;
+  }
+);
+
 const GenerateDemandReportInputSchema = z.object({
-  salesData: z
-    .string()
-    .describe("Inventory data in JSON format. This contains an array of medicine objects, including fields like 'medicineName', 'requiredQuantity', 'vendor', and 'urgency'."),
+  salesData: z.string().describe("This should be a JSON string of all inventory data."),
   reportType: z
     .enum(['low-stock', 'vendor-summary', 'product-trends'])
     .describe('The type of demand report to generate.'),
@@ -27,25 +39,34 @@ const GenerateDemandReportOutputSchema = z.object({
 export type GenerateDemandReportOutput = z.infer<typeof GenerateDemandReportOutputSchema>;
 
 export async function generateDemandReport(input: GenerateDemandReportInput): Promise<GenerateDemandReportOutput> {
-  return generateDemandReportFlow(input);
+  return generateDemandReportFlow(input, {
+    // Pass the actual inventory data into the flow's context
+    inventoryData: JSON.parse(input.salesData)
+  });
 }
 
 const prompt = ai.definePrompt({
   name: 'generateDemandReportPrompt',
-  input: {schema: GenerateDemandReportInputSchema},
+  input: {
+    schema: z.object({
+        reportType: GenerateDemandReportInputSchema.shape.reportType
+    })
+  },
   output: {schema: GenerateDemandReportOutputSchema},
+  // Update the prompt to use the tool
   prompt: `You are an AI assistant for a pharmacy inventory management system. Your task is to analyze inventory data and generate a demand report.
 
-You will analyze the provided inventory data and generate a report based on the specified report type. The 'requiredQuantity' can be interpreted as a proxy for demand or sales velocity.
+You will use the getInventoryData tool to fetch the current inventory. The 'requiredQuantity' can be interpreted as a proxy for demand or sales velocity.
 
-Inventory Data: {{{salesData}}}
 Report Type: {{{reportType}}}
 
-Based on the inventory data, generate a concise and informative report. The report should be easy to understand and highlight key findings related to the specified report type.
+Based on the inventory data you retrieve, generate a concise and informative report. The report should be easy to understand and highlight key findings related to the specified report type.
 For 'product-trends', analyze which items have high 'requiredQuantity'.
 For 'low-stock', identify items that might need reordering (you can assume a threshold, e.g., requiredQuantity > 50 is high demand).
 For 'vendor-summary', group items by vendor and summarize their demand.
 `,
+  // Make the tool available to the prompt
+  tools: [getInventoryData],
 });
 
 const generateDemandReportFlow = ai.defineFlow(
@@ -54,8 +75,13 @@ const generateDemandReportFlow = ai.defineFlow(
     inputSchema: GenerateDemandReportInputSchema,
     outputSchema: GenerateDemandReportOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
+  async (input, context) => {
+    // The flow now accepts a context object which holds the inventory data
+    const {output} = await prompt(
+      // Only pass the reportType to the prompt, as it will get the data itself
+      { reportType: input.reportType },
+      { context }
+    );
     return output!;
   }
 );

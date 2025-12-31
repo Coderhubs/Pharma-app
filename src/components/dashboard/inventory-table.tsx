@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as xlsx from "xlsx";
 import {
+  Download,
   FilePenLine,
   MoreVertical,
   Plus,
@@ -63,9 +64,17 @@ import { MedicineFormDialog } from "./medicine-form-dialog";
 
 type VendorMap = { [medicineName: string]: string };
 
+const getInitialData = (): Medicine[] => {
+    if (typeof window === 'undefined') {
+        return [];
+    }
+    const savedData = localStorage.getItem('inventoryData');
+    return savedData ? JSON.parse(savedData) : [];
+};
+
 export function InventoryTable() {
   const { toast } = useToast();
-  const [data, setData] = React.useState<Medicine[]>([]);
+  const [data, setData] = React.useState<Medicine[]>(getInitialData);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
@@ -74,6 +83,17 @@ export function InventoryTable() {
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
   const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    localStorage.setItem('inventoryData', JSON.stringify(data));
+    const newVendorMap: VendorMap = {};
+    data.forEach(medicine => {
+        if (medicine.name && medicine.vendor) {
+            newVendorMap[medicine.name.toLowerCase()] = medicine.vendor;
+        }
+    });
+    setVendorMap(newVendorMap);
+  }, [data]);
 
   const handleEdit = (medicine: Medicine) => {
     setSelectedMedicine(medicine);
@@ -109,18 +129,12 @@ export function InventoryTable() {
           const worksheet = workbook.Sheets[sheetName];
           const json = xlsx.utils.sheet_to_json<any>(worksheet);
 
-          const newVendorMap: VendorMap = {};
           const importedMedicines: Medicine[] = json.map((row, index) => {
-            const medicineName = row['Item Name / Description'] || 'N/A';
-            const vendorName = row['Vendor Name'] || 'N/A';
-            if (medicineName !== 'N/A' && vendorName !== 'N/A') {
-              newVendorMap[medicineName.toLowerCase()] = vendorName;
-            }
             return {
                 id: (row['Sr No'] || `IMPORT_${Date.now()}_${index}`).toString(),
-                name: medicineName,
+                name: row['Item Name / Description'] || '',
                 description: row['Description'] || '',
-                vendor: vendorName,
+                vendor: row['Vendor Name'] || '',
                 requiredQuantity: row['Required Quantity'] || '',
                 urgency: row['Urgency'] || 'Normal',
                 remarks: row['Remarks'] || '',
@@ -128,7 +142,6 @@ export function InventoryTable() {
           });
 
           setData(importedMedicines);
-          setVendorMap(prevMap => ({ ...prevMap, ...newVendorMap }));
 
           toast({
             title: "Import Successful",
@@ -148,6 +161,33 @@ export function InventoryTable() {
     if(event.target) {
         event.target.value = "";
     }
+  };
+
+  const handleExport = () => {
+    const tableData = table.getFilteredRowModel().rows.map(row => row.original);
+    if(tableData.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "Export Failed",
+            description: "There is no data to export."
+        });
+        return;
+    }
+    const worksheet = xlsx.utils.json_to_sheet(tableData);
+    const csv = xlsx.utils.sheet_to_csv(worksheet);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', 'inventory.csv');
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast({
+        title: "Export Successful",
+        description: "Your inventory has been exported as a CSV file."
+    });
   };
 
   const handleSave = (medicine: Medicine) => {
@@ -304,6 +344,9 @@ export function InventoryTable() {
                 <Upload className="mr-2 h-4 w-4" /> Import Excel
               </Button>
               <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" accept=".xlsx, .xls" />
+              <Button variant="outline" onClick={handleExport}>
+                <Download className="mr-2 h-4 w-4" /> Export CSV
+              </Button>
               <Button onClick={handleAdd}>
                 <Plus className="mr-2 h-4 w-4" /> Add Item
               </Button>
@@ -361,7 +404,7 @@ export function InventoryTable() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center">
-                      No results found.
+                      No results found. Import an Excel file to get started.
                     </TableCell>
                   </TableRow>
                 )}
@@ -383,3 +426,5 @@ export function InventoryTable() {
     </>
   );
 }
+
+    

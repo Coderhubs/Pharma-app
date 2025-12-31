@@ -243,7 +243,8 @@ export function InventoryTable() {
         },
       },
     ],
-    [handleDelete, handleEdit]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
   
   const table = useReactTable({
@@ -277,6 +278,9 @@ export function InventoryTable() {
         ? element => element?.getBoundingClientRect().height
         : undefined,
   });
+
+  const allVendors = React.useMemo(() => [...new Set(data.map(item => item.vendor).filter(Boolean))], [data]);
+  const allMedicineNames = React.useMemo(() => [...new Set(data.map(item => item.name).filter(Boolean))], [data]);
 
   return (
     <>
@@ -373,6 +377,8 @@ export function InventoryTable() {
         medicine={selectedMedicine}
         vendorMap={vendorMap}
         onSave={handleSave}
+        vendors={allVendors}
+        medicineNames={allMedicineNames}
       />
     </>
   );

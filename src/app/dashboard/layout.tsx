@@ -32,8 +32,6 @@ export default function DashboardLayout({
         return 'Inventory Dashboard';
       case '/dashboard/chatbot':
         return 'AI Chatbot';
-      case '/dashboard/demand-report':
-        return 'Demand Report';
       case '/dashboard/vendor-scale':
         return 'Vendor Scale';
       default:
@@ -77,18 +75,6 @@ export default function DashboardLayout({
                         <span>Vendor Scale</span>
                     </Link>
                 </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                tooltip="Demand Report"
-                isActive={pathname === "/dashboard/demand-report"}
-              >
-                <Link href="/dashboard/demand-report">
-                  <MessageSquare />
-                  <span>Demand Report</span>
-                </Link>
-              </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton

@@ -62,7 +62,6 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { MedicineFormDialog } from "./medicine-form-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { toast } from "@/hooks/use-toast";
 
 type VendorMap = { [medicineName: string]: string };
 
@@ -337,7 +336,7 @@ export function InventoryTable() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appData.activeSheet] // Re-render actions when sheet changes
+    []
   );
   
   const table = useReactTable({

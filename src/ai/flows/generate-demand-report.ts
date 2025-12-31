@@ -26,7 +26,7 @@ const getInventoryData = ai.defineTool(
 );
 
 const GenerateDemandReportInputSchema = z.object({
-  salesData: z.string().describe("This should be a JSON string of all inventory data."),
+  inventoryData: z.string().describe("This should be a JSON string of all inventory data."),
   reportType: z
     .enum(['low-stock', 'vendor-summary', 'product-trends'])
     .describe('The type of demand report to generate.'),
@@ -41,7 +41,7 @@ export type GenerateDemandReportOutput = z.infer<typeof GenerateDemandReportOutp
 export async function generateDemandReport(input: GenerateDemandReportInput): Promise<GenerateDemandReportOutput> {
   return generateDemandReportFlow(input, {
     // Pass the actual inventory data into the flow's context
-    inventoryData: JSON.parse(input.salesData)
+    inventoryData: JSON.parse(input.inventoryData)
   });
 }
 
@@ -60,10 +60,11 @@ You will use the getInventoryData tool to fetch the current inventory. The 'requ
 
 Report Type: {{{reportType}}}
 
-Based on the inventory data you retrieve, generate a concise and informative report. The report should be easy to understand and highlight key findings related to the specified report type.
-For 'product-trends', analyze which items have high 'requiredQuantity'.
-For 'low-stock', identify items that might need reordering (you can assume a threshold, e.g., requiredQuantity > 50 is high demand).
-For 'vendor-summary', group items by vendor and summarize their demand.
+Based on the inventory data you retrieve, generate a concise and informative report in plain text format. The report should be easy to understand and highlight key findings related to the specified report type.
+- For 'product-trends', analyze which items have high 'requiredQuantity'.
+- For 'low-stock', identify items that might need reordering (you can assume a threshold, e.g., requiredQuantity > 50 is high demand).
+- For 'vendor-summary', group items by vendor and summarize their demand.
+- Do not use markdown formatting like headings, bold text, or lists.
 `,
   // Make the tool available to the prompt
   tools: [getInventoryData],

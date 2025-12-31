@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { useActionState } from "react";
 import { z } from "zod";
-import { Bot, Sparkles, FileText, Loader2, RefreshCw } from "lucide-react";
+import { Bot, Sparkles, FileText, Loader2 } from "lucide-react";
 import React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { generateDemandReport, GenerateDemandReportOutput } from "@/ai/flows/generate-demand-report";
 import { useToast } from "@/hooks/use-toast";
-import type { Medicine } from "@/lib/types";
 
 // The form no longer needs the large salesData field.
 const formSchema = z.object({
@@ -47,18 +46,10 @@ export function ReportGenerator() {
     const savedData = localStorage.getItem('pharmacyAppData');
     if (savedData) {
       try {
-        const parsedData: { sheets: { [key: string]: Medicine[] } } = JSON.parse(savedData);
-        const allItems = Object.values(parsedData.sheets).flat();
-        
-        const salesData = allItems.map(item => ({
-            medicineName: item.name,
-            requiredQuantity: item.requiredQuantity,
-            vendor: item.vendor,
-            urgency: item.urgency,
-            remarks: item.remarks
-        }));
-
-        return JSON.stringify(salesData, null, 2);
+        const parsedData = JSON.parse(savedData);
+        // This flattens all sheets into one array
+        const allItems = Object.values(parsedData.sheets || {}).flat();
+        return JSON.stringify(allItems, null, 2);
       } catch (e) {
         console.error("Failed to parse inventory data from localStorage", e);
         return "[]";
@@ -94,9 +85,9 @@ export function ReportGenerator() {
 
       setGeneratedReport(null);
       try {
-        // We still need to get the data here on the client to pass to the action.
-        const salesData = getInventoryData();
-        const data = await generateDemandReport({ ...validation.data, salesData });
+        // We now pass the full inventory data from localStorage to the action
+        const inventoryData = getInventoryData();
+        const data = await generateDemandReport({ ...validation.data, inventoryData });
         setGeneratedReport(data.report);
         toast({
           title: "Report Generated!",
@@ -118,7 +109,7 @@ export function ReportGenerator() {
   );
   
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+    <div className="space-y-8">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 font-headline">
@@ -172,26 +163,26 @@ export function ReportGenerator() {
         </CardContent>
       </Card>
       
-      <Card className="flex flex-col">
+      <Card className="flex flex-col min-h-[400px]">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 font-headline">
             <FileText />
             Generated Report
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex-1">
+        <CardContent className="flex-1 flex">
             {isPending ? (
-                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                <div className="flex flex-col items-center justify-center h-full w-full text-muted-foreground">
                     <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
                     <p className="font-semibold">AI is analyzing data...</p>
                     <p className="text-sm">This may take a moment.</p>
                 </div>
             ) : generatedReport ? (
-                <div className="prose prose-sm dark:prose-invert max-w-none bg-muted rounded-lg p-4 h-full overflow-y-auto">
+                <div className="prose prose-sm dark:prose-invert max-w-none bg-muted rounded-lg p-4 h-full w-full overflow-y-auto">
                     <pre className="whitespace-pre-wrap bg-transparent p-0 m-0 font-body text-foreground">{generatedReport}</pre>
                 </div>
             ) : (
-                <div className="flex items-center justify-center h-full text-center text-muted-foreground border-2 border-dashed rounded-lg">
+                <div className="flex w-full items-center justify-center h-full text-center text-muted-foreground border-2 border-dashed rounded-lg">
                     <p>Your generated report will appear here.</p>
                 </div>
             )}

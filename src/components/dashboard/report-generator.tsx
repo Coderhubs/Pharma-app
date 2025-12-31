@@ -1,0 +1,182 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useAction } from "react-hook-form";
+import { z } from "zod";
+import { Bot, Sparkles, FileText, Loader2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { generateDemandReport } from "@/ai/flows/generate-demand-report";
+import React from "react";
+import { useToast } from "@/hooks/use-toast";
+
+const formSchema = z.object({
+  salesData: z.string().min(10, {
+    message: "Sales data must be provided.",
+  }),
+  reportType: z.enum(["low-stock", "vendor-summary", "product-trends"]),
+});
+
+const exampleSalesData = JSON.stringify(
+  [
+    { medicineName: 'Paracetamol 500mg', quantitySold: 120, date: '2024-05-01' },
+    { medicineName: 'Ibuprofen 200mg', quantitySold: 80, date: '2024-05-01' },
+    { medicineName: 'Amoxicillin 250mg', quantitySold: 30, date: '2024-05-02' },
+    { medicineName: 'Vitamin D3 1000IU', quantitySold: 200, date: '2024-05-03' },
+    { medicineName: 'Cetirizine 10mg', quantitySold: 5, date: '2024-05-04' },
+  ],
+  null,
+  2
+);
+
+export function ReportGenerator() {
+  const { toast } = useToast();
+  const [generatedReport, setGeneratedReport] = React.useState<string | null>(null);
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      salesData: exampleSalesData,
+      reportType: "product-trends",
+    },
+  });
+
+  const { isExecuting, execute } = useAction(generateDemandReport, {
+    onSuccess: (data) => {
+      setGeneratedReport(data.report);
+      toast({
+        title: "Report Generated!",
+        description: "Your demand report is ready.",
+      });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to generate report. Please try again.",
+      });
+    }
+  });
+
+
+  const onSubmit = (values: z.infer<typeof formSchema>) => {
+    setGeneratedReport(null);
+    execute(values);
+  }
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 font-headline">
+            <Bot />
+            Demand Report Generator
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+              <FormField
+                control={form.control}
+                name="salesData"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Sales Data (JSON)</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Paste your sales data here"
+                        className="h-48 font-code text-xs"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Provide sales data including medicine name, quantity, and date.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="reportType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Report Type</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a report type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="product-trends">Product Trends</SelectItem>
+                        <SelectItem value="low-stock">Low Stock Summary</SelectItem>
+                        <SelectItem value="vendor-summary">Vendor Summary</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full font-bold" disabled={isExecuting}>
+                {isExecuting ? (
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+                ) : (
+                    <><Sparkles className="mr-2 h-4 w-4" /> Generate Report</>
+                )}
+              </Button>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+      
+      <Card className="flex flex-col">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 font-headline">
+            <FileText />
+            Generated Report
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex-1">
+            {isExecuting ? (
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                    <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+                    <p className="font-semibold">AI is analyzing data...</p>
+                    <p className="text-sm">This may take a moment.</p>
+                </div>
+            ) : generatedReport ? (
+                <div className="prose prose-sm dark:prose-invert max-w-none bg-muted rounded-lg p-4 h-full overflow-y-auto">
+                    <pre className="whitespace-pre-wrap bg-transparent p-0 m-0 font-body text-foreground">{generatedReport}</pre>
+                </div>
+            ) : (
+                <div className="flex items-center justify-center h-full text-center text-muted-foreground border-2 border-dashed rounded-lg">
+                    <p>Your generated report will appear here.</p>
+                </div>
+            )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -49,9 +49,9 @@ Generate the report now.
 `,
 });
 
-export const generateDemandReport = ai.defineFlow(
+const generateDemandReportFlow = ai.defineFlow(
   {
-    name: 'generateDemandReport',
+    name: 'generateDemandReportFlow',
     inputSchema: GenerateDemandReportInputSchema,
     outputSchema: GenerateDemandReportOutputSchema,
   },
@@ -63,3 +63,9 @@ export const generateDemandReport = ai.defineFlow(
     return output;
   }
 );
+
+export async function generateDemandReport(
+  input: GenerateDemandReportInput
+): Promise<GenerateDemandReportOutput> {
+  return generateDemandReportFlow(input);
+}

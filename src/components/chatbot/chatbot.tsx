@@ -2,9 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { useActionState, useRef, useEffect, useState } from "react";
+import React, { useActionState, useRef, useEffect, useState } from "react";
 import { z } from "zod";
-import { Bot, Loader2, Send, Sparkles, User } from "lucide-react";
+import { Bot, Loader2, Send, User } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -42,6 +42,7 @@ export function Chatbot() {
   const { toast } = useToast();
   const [messages, setMessages] = useState<Message[]>([]);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -164,7 +165,7 @@ export function Chatbot() {
       </CardContent>
       <CardFooter className="pt-6 border-t">
         <Form {...form}>
-          <form action={formAction} className="flex w-full items-start gap-4">
+          <form ref={formRef} action={formAction} className="flex w-full items-start gap-4">
             <FormField
               control={form.control}
               name="message"
@@ -178,8 +179,8 @@ export function Chatbot() {
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
-                          if (form.formState.isValid) {
-                            form.handleSubmit(() => formAction(new FormData(e.currentTarget.form!)))();
+                          if (form.formState.isValid && formRef.current) {
+                            form.handleSubmit(() => formAction(new FormData(formRef.current!)))();
                           }
                         }
                       }}

@@ -10,13 +10,13 @@ import {
   Search,
   Trash2,
   Upload,
+  Settings,
+  X,
+  Check
 } from "lucide-react";
 import {
   flexRender,
   getCoreRowModel,
-  getFacetedMinMaxValues,
-  getFacetedRowModel,
-  getFacetedUniqueValues,
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
@@ -48,6 +48,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
@@ -58,11 +59,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { MedicineFormDialog } from "./medicine-form-dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Label } from "../ui/label";
 
 type VendorMap = { [medicineName: string]: string };
 
@@ -81,7 +83,7 @@ const getInitialData = (): AppData => {
     if (savedData) {
         try {
             const parsedData = JSON.parse(savedData);
-            if (parsedData.sheets && parsedData.activeSheet) {
+            if (parsedData.sheets && parsedData.activeSheet && Object.keys(parsedData.sheets).length > 0) {
                 return parsedData;
             }
         } catch (e) {
@@ -110,6 +112,10 @@ export function InventoryTable() {
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  
+  const [editingSheetName, setEditingSheetName] = React.useState<string | null>(null);
+  const [tempSheetName, setTempSheetName] = React.useState("");
+
 
   const vendorMap: VendorMap = React.useMemo(() => {
     const newVendorMap: VendorMap = {};
@@ -246,20 +252,68 @@ export function InventoryTable() {
   };
 
   const handleNewSheet = () => {
-    const newSheetName = `Sheet ${Object.keys(appData.sheets).length + 1}`;
-    setAppData(prev => ({
-        ...prev,
-        sheets: {
-            ...prev.sheets,
-            [newSheetName]: []
-        },
-        activeSheet: newSheetName
-    }));
+    setAppData(prev => {
+        let newSheetName = `Sheet ${Object.keys(prev.sheets).length + 1}`;
+        let counter = Object.keys(prev.sheets).length + 2;
+        while(prev.sheets[newSheetName]) {
+            newSheetName = `Sheet ${counter}`;
+            counter++;
+        }
+        return {
+            ...prev,
+            sheets: {
+                ...prev.sheets,
+                [newSheetName]: []
+            },
+            activeSheet: newSheetName
+        }
+    });
   };
 
   const handleActiveSheetChange = (sheetName: string) => {
+    if (editingSheetName !== sheetName) {
+        setEditingSheetName(null);
+    }
     setAppData(prev => ({ ...prev, activeSheet: sheetName }));
     table.setGlobalFilter(''); // Reset search on sheet change
+  };
+
+  const handleRenameSheet = (oldName: string, newName: string) => {
+    if (oldName === newName || !newName.trim()) return;
+    setAppData(prev => {
+        if (prev.sheets[newName]) {
+            toast({ variant: "destructive", title: "Error", description: "A sheet with this name already exists." });
+            return prev;
+        }
+        const newSheets: { [key: string]: Medicine[] } = {};
+        Object.keys(prev.sheets).forEach(key => {
+            if (key === oldName) {
+                newSheets[newName] = prev.sheets[oldName];
+            } else {
+                newSheets[key] = prev.sheets[key];
+            }
+        });
+        return {
+            ...prev,
+            sheets: newSheets,
+            activeSheet: prev.activeSheet === oldName ? newName : prev.activeSheet,
+        };
+    });
+    setEditingSheetName(null);
+  };
+  
+  const handleDeleteSheet = (sheetNameToDelete: string) => {
+    if (Object.keys(appData.sheets).length <= 1) {
+        toast({ variant: "destructive", title: "Error", description: "Cannot delete the last sheet." });
+        return;
+    }
+    setAppData(prev => {
+        const newSheets = { ...prev.sheets };
+        delete newSheets[sheetNameToDelete];
+        const newActiveSheet = prev.activeSheet === sheetNameToDelete ? Object.keys(newSheets)[0] : prev.activeSheet;
+        return { sheets: newSheets, activeSheet: newActiveSheet };
+    });
+    toast({ title: "Success", description: `Sheet "${sheetNameToDelete}" has been deleted.` });
   };
   
   const columns = React.useMemo<ColumnDef<Medicine, any>[]>(
@@ -365,9 +419,6 @@ export function InventoryTable() {
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    getFacetedRowModel: getFacetedRowModel(),
-    getFacetedUniqueValues: getFacetedUniqueValues(),
-    getFacetedMinMaxValues: getFacetedMinMaxValues(),
   });
 
   const allVendors = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.vendor).filter(Boolean))], [appData.sheets]);
@@ -382,11 +433,70 @@ export function InventoryTable() {
       <Card>
         <CardHeader>
            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <Tabs value={appData.activeSheet} onValueChange={handleActiveSheetChange} className="w-full">
+                <Tabs value={appData.activeSheet} onValueChange={handleActiveSheetChange} className="w-full overflow-x-auto">
                     <div className="flex items-center gap-2">
                         <TabsList>
                             {Object.keys(appData.sheets).map(sheetName => (
-                                <TabsTrigger key={sheetName} value={sheetName}>{sheetName}</TabsTrigger>
+                                <div key={sheetName} className="relative group">
+                                    <TabsTrigger value={sheetName}>{sheetName}</TabsTrigger>
+                                    <div className="absolute top-0 right-0">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="icon" className="h-5 w-5 opacity-50 group-hover:opacity-100">
+                                                <MoreVertical className="h-3 w-3" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <Popover onOpenChange={(open) => !open && setEditingSheetName(null)}>
+                                                <PopoverTrigger asChild>
+                                                    <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setTempSheetName(sheetName); }}>
+                                                        <FilePenLine className="mr-2 h-4 w-4" />
+                                                        Rename
+                                                    </DropdownMenuItem>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-60">
+                                                    <div className="grid gap-4">
+                                                        <div className="space-y-2">
+                                                            <h4 className="font-medium leading-none">Rename Sheet</h4>
+                                                            <p className="text-sm text-muted-foreground">
+                                                                Enter a new name for this sheet.
+                                                            </p>
+                                                        </div>
+                                                        <div className="grid gap-2">
+                                                            <Label htmlFor="sheet-name">Sheet Name</Label>
+                                                            <Input id="sheet-name" value={tempSheetName} onChange={(e) => setTempSheetName(e.target.value)} />
+                                                            <Button onClick={() => handleRenameSheet(sheetName, tempSheetName)}>Save</Button>
+                                                        </div>
+                                                    </div>
+                                                </PopoverContent>
+                                            </Popover>
+                                            <DropdownMenuSeparator />
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild>
+                                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                                                        <Trash2 className="mr-2 h-4 w-4" />
+                                                        Delete
+                                                    </DropdownMenuItem>
+                                                </AlertDialogTrigger>
+                                                <AlertDialogContent>
+                                                    <AlertDialogHeader>
+                                                        <AlertDialogTitle>Delete Sheet "{sheetName}"?</AlertDialogTitle>
+                                                        <AlertDialogDescription>
+                                                        This action cannot be undone. This will permanently delete the sheet and all its data.
+                                                        </AlertDialogDescription>
+                                                    </AlertDialogHeader>
+                                                    <AlertDialogFooter>
+                                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                        <AlertDialogAction onClick={() => handleDeleteSheet(sheetName)}>
+                                                        Delete
+                                                        </AlertDialogAction>
+                                                    </AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    </div>
+                                </div>
                             ))}
                         </TabsList>
                         <Button variant="outline" size="sm" onClick={handleNewSheet}><Plus className="mr-1 h-4 w-4"/> New Sheet</Button>
@@ -502,5 +612,3 @@ export function InventoryTable() {
     </>
   );
 }
-
-    

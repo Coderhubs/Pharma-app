@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, LogOut, MessageSquare } from "lucide-react";
+import { LayoutDashboard, LogOut, MessageSquare, BarChart3 } from "lucide-react";
 
 import {
   SidebarProvider,
@@ -32,6 +32,10 @@ export default function DashboardLayout({
         return 'Inventory Dashboard';
       case '/dashboard/chatbot':
         return 'AI Chatbot';
+      case '/dashboard/demand-report':
+        return 'Demand Report';
+      case '/dashboard/vendor-scale':
+        return 'Vendor Scale';
       default:
         return 'Dashboard';
     }
@@ -59,6 +63,30 @@ export default function DashboardLayout({
                 <Link href="/dashboard">
                   <LayoutDashboard />
                   <span>Inventory</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+                <SidebarMenuButton
+                    asChild
+                    tooltip="Vendor Scale"
+                    isActive={pathname === "/dashboard/vendor-scale"}
+                >
+                    <Link href="/dashboard/vendor-scale">
+                        <BarChart3 />
+                        <span>Vendor Scale</span>
+                    </Link>
+                </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                tooltip="Demand Report"
+                isActive={pathname === "/dashboard/demand-report"}
+              >
+                <Link href="/dashboard/demand-report">
+                  <MessageSquare />
+                  <span>Demand Report</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

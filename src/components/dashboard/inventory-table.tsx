@@ -70,9 +70,11 @@ type AppData = {
   activeSheet: string;
 };
 
+const defaultAppData: AppData = { sheets: { 'Sheet 1': [] }, activeSheet: 'Sheet 1' };
+
 const getInitialData = (): AppData => {
     if (typeof window === 'undefined') {
-        return { sheets: { 'Sheet 1': [] }, activeSheet: 'Sheet 1' };
+        return defaultAppData;
     }
     const savedData = localStorage.getItem('pharmacyAppData');
     if (savedData) {
@@ -85,13 +87,19 @@ const getInitialData = (): AppData => {
             console.error("Failed to parse app data from localStorage", e);
         }
     }
-    return { sheets: { 'Sheet 1': [] }, activeSheet: 'Sheet 1' };
+    return defaultAppData;
 };
 
 export function InventoryTable() {
   const { toast } = useToast();
-  const [appData, setAppData] = React.useState<AppData>(getInitialData);
+  const [appData, setAppData] = React.useState<AppData>(defaultAppData);
+  const [isMounted, setIsMounted] = React.useState(false);
   
+  React.useEffect(() => {
+    setAppData(getInitialData());
+    setIsMounted(true);
+  }, []);
+
   const activeSheetData = appData.sheets[appData.activeSheet] || [];
 
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -114,8 +122,10 @@ export function InventoryTable() {
 
 
   React.useEffect(() => {
-    localStorage.setItem('pharmacyAppData', JSON.stringify(appData));
-  }, [appData]);
+    if (isMounted) {
+        localStorage.setItem('pharmacyAppData', JSON.stringify(appData));
+    }
+  }, [appData, isMounted]);
 
   const updateActiveSheetData = (newData: Medicine[] | ((d: Medicine[]) => Medicine[])) => {
     setAppData(prevData => {
@@ -373,6 +383,10 @@ export function InventoryTable() {
 
   const allVendors = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.vendor).filter(Boolean))], [appData.sheets]);
   const allMedicineNames = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.name).filter(Boolean))], [appData.sheets]);
+
+  if (!isMounted) {
+    return null; // or a loading skeleton
+  }
 
   return (
     <>

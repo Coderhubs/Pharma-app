@@ -24,13 +24,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { generateDemandReport, GenerateDemandReportOutput } from "@/ai/flows/generate-demand-report";
+import { generateDemandReport } from "@/ai/flows/generate-demand-report";
 import { useToast } from "@/hooks/use-toast";
+import { GenerateDemandReportOutput, GenerateDemandReportInputSchema } from "@/lib/types";
 
-// The form no longer needs the large salesData field.
-const formSchema = z.object({
-  reportType: z.enum(["low-stock", "vendor-summary", "product-trends"]),
-});
+const formSchema = GenerateDemandReportInputSchema.omit({ inventoryData: true });
 
 type ActionState = {
     data: GenerateDemandReportOutput | null;

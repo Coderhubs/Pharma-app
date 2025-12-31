@@ -57,43 +57,78 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { MedicineFormDialog } from "./medicine-form-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/hooks/use-toast";
 
 type VendorMap = { [medicineName: string]: string };
 
-const getInitialData = (): Medicine[] => {
+type AppData = {
+  sheets: { [sheetName: string]: Medicine[] };
+  activeSheet: string;
+};
+
+const getInitialData = (): AppData => {
     if (typeof window === 'undefined') {
-        return [];
+        return { sheets: { 'Sheet 1': [] }, activeSheet: 'Sheet 1' };
     }
-    const savedData = localStorage.getItem('inventoryData');
-    return savedData ? JSON.parse(savedData) : [];
+    const savedData = localStorage.getItem('pharmacyAppData');
+    if (savedData) {
+        try {
+            const parsedData = JSON.parse(savedData);
+            if (parsedData.sheets && parsedData.activeSheet) {
+                return parsedData;
+            }
+        } catch (e) {
+            console.error("Failed to parse app data from localStorage", e);
+        }
+    }
+    return { sheets: { 'Sheet 1': [] }, activeSheet: 'Sheet 1' };
 };
 
 export function InventoryTable() {
   const { toast } = useToast();
-  const [data, setData] = React.useState<Medicine[]>(getInitialData);
+  const [appData, setAppData] = React.useState<AppData>(getInitialData);
+  
+  const activeSheetData = appData.sheets[appData.activeSheet] || [];
+
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = React.useState("");
 
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
-  const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
-  React.useEffect(() => {
-    localStorage.setItem('inventoryData', JSON.stringify(data));
+  const vendorMap: VendorMap = React.useMemo(() => {
     const newVendorMap: VendorMap = {};
-    data.forEach(medicine => {
+    Object.values(appData.sheets).flat().forEach(medicine => {
         if (medicine.name && medicine.vendor) {
             newVendorMap[medicine.name.toLowerCase()] = medicine.vendor;
         }
     });
-    setVendorMap(newVendorMap);
-  }, [data]);
+    return newVendorMap;
+  }, [appData.sheets]);
+
+
+  React.useEffect(() => {
+    localStorage.setItem('pharmacyAppData', JSON.stringify(appData));
+  }, [appData]);
+
+  const updateActiveSheetData = (newData: Medicine[] | ((d: Medicine[]) => Medicine[])) => {
+    setAppData(prevData => {
+        const newSheetData = typeof newData === 'function' ? newData(prevData.sheets[prevData.activeSheet] || []) : newData;
+        return {
+            ...prevData,
+            sheets: {
+                ...prevData.sheets,
+                [prevData.activeSheet]: newSheetData
+            }
+        };
+    });
+  };
 
   const handleEdit = (medicine: Medicine) => {
     setSelectedMedicine(medicine);
@@ -106,7 +141,7 @@ export function InventoryTable() {
   };
 
   const handleDelete = (id: string) => {
-    setData(prevData => prevData.filter(item => item.id !== id));
+    updateActiveSheetData(prevData => prevData.filter(item => item.id !== id));
     toast({
       title: "Success",
       description: `Medicine item has been deleted.`,
@@ -141,11 +176,11 @@ export function InventoryTable() {
             };
           });
 
-          setData(importedMedicines);
+          updateActiveSheetData(importedMedicines);
 
           toast({
             title: "Import Successful",
-            description: `${importedMedicines.length} medicine(s) have been imported from the Excel file.`,
+            description: `${importedMedicines.length} medicine(s) have been imported into ${appData.activeSheet}.`,
           });
         } catch (error) {
           console.error("Error parsing Excel file:", error);
@@ -179,24 +214,41 @@ export function InventoryTable() {
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', 'inventory.csv');
+    link.setAttribute('download', `${appData.activeSheet}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     toast({
         title: "Export Successful",
-        description: "Your inventory has been exported as a CSV file."
+        description: `Your ${appData.activeSheet} has been exported as a CSV file.`
     });
   };
 
   const handleSave = (medicine: Medicine) => {
     if (selectedMedicine) {
-      setData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
+      updateActiveSheetData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
     } else {
       const newMedicine = { ...medicine, id: `NEW_${Date.now()}` };
-      setData(prevData => [newMedicine, ...prevData]);
+      updateActiveSheetData(prevData => [newMedicine, ...prevData]);
     }
+  };
+
+  const handleNewSheet = () => {
+    const newSheetName = `Sheet ${Object.keys(appData.sheets).length + 1}`;
+    setAppData(prev => ({
+        ...prev,
+        sheets: {
+            ...prev.sheets,
+            [newSheetName]: []
+        },
+        activeSheet: newSheetName
+    }));
+  };
+
+  const handleActiveSheetChange = (sheetName: string) => {
+    setAppData(prev => ({ ...prev, activeSheet: sheetName }));
+    table.setGlobalFilter(''); // Reset search on sheet change
   };
   
   const columns = React.useMemo<ColumnDef<Medicine, any>[]>(
@@ -284,11 +336,11 @@ export function InventoryTable() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [appData.activeSheet] // Re-render actions when sheet changes
   );
   
   const table = useReactTable({
-    data,
+    data: activeSheetData,
     columns,
     state: {
       sorting,
@@ -310,7 +362,7 @@ export function InventoryTable() {
   const { rows } = table.getRowModel();
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
-    estimateSize: () => 65, // Adjust this to your row height
+    estimateSize: () => 65,
     getScrollElement: () => tableContainerRef.current,
     measureElement:
       typeof window !== 'undefined' &&
@@ -319,14 +371,26 @@ export function InventoryTable() {
         : undefined,
   });
 
-  const allVendors = React.useMemo(() => [...new Set(data.map(item => item.vendor).filter(Boolean))], [data]);
-  const allMedicineNames = React.useMemo(() => [...new Set(data.map(item => item.name).filter(Boolean))], [data]);
+  const allVendors = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.vendor).filter(Boolean))], [appData.sheets]);
+  const allMedicineNames = React.useMemo(() => [...new Set(Object.values(appData.sheets).flat().map(item => item.name).filter(Boolean))], [appData.sheets]);
 
   return (
     <>
       <Card>
         <CardHeader>
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <Tabs value={appData.activeSheet} onValueChange={handleActiveSheetChange} className="w-full">
+                    <div className="flex items-center gap-2">
+                        <TabsList>
+                            {Object.keys(appData.sheets).map(sheetName => (
+                                <TabsTrigger key={sheetName} value={sheetName}>{sheetName}</TabsTrigger>
+                            ))}
+                        </TabsList>
+                        <Button variant="outline" size="sm" onClick={handleNewSheet}><Plus className="mr-1 h-4 w-4"/> New Sheet</Button>
+                    </div>
+                </Tabs>
+            </div>
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pt-4">
             <div className="relative flex-1 md:grow-0">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
@@ -404,7 +468,7 @@ export function InventoryTable() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={columns.length} className="h-24 text-center">
-                      No results found. Import an Excel file to get started.
+                      No results found. Import an Excel file or add an item to get started.
                     </TableCell>
                   </TableRow>
                 )}
@@ -426,5 +490,3 @@ export function InventoryTable() {
     </>
   );
 }
-
-    

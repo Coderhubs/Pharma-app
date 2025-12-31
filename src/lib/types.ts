@@ -3,7 +3,7 @@ export type Medicine = {
   name: string;
   description: string;
   vendor: string;
-  quantity: number;
-  price: number;
-  expiryDate: string;
+  requiredQuantity: number | string;
+  urgency: string;
+  remarks: string;
 };

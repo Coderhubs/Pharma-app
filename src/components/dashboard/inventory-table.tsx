@@ -3,8 +3,6 @@
 import * as React from "react";
 import * as xlsx from "xlsx";
 import {
-  ChevronLeft,
-  ChevronRight,
   FilePenLine,
   MoreVertical,
   Plus,
@@ -19,7 +17,6 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -49,9 +46,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { MedicineFormDialog } from "./medicine-form-dialog";
-import { Badge } from "../ui/badge";
-
-const ITEMS_PER_PAGE = 8;
 
 type VendorMap = { [medicineName: string]: string };
 
@@ -59,7 +53,6 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
   const { toast } = useToast();
   const [inventoryData, setInventoryData] = React.useState<Medicine[]>(initialData);
   const [search, setSearch] = React.useState("");
-  const [currentPage, setCurrentPage] = React.useState(1);
   const [isFormOpen, setIsFormOpen] = React.useState(false);
   const [selectedMedicine, setSelectedMedicine] = React.useState<Medicine | undefined>(undefined);
   const [vendorMap, setVendorMap] = React.useState<VendorMap>({});
@@ -68,14 +61,7 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
   const filteredData = inventoryData.filter(
     (item) =>
       item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.vendor.toLowerCase().includes(search.toLowerCase()) ||
-      item.id.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const totalPages = Math.ceil(filteredData.length / ITEMS_PER_PAGE);
-  const paginatedData = filteredData.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
+      item.vendor.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleEdit = (medicine: Medicine) => {
@@ -92,7 +78,7 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
     setInventoryData(prevData => prevData.filter(item => item.id !== id));
     toast({
       title: "Success",
-      description: `Medicine with ID ${id} has been deleted.`,
+      description: `Medicine item has been deleted.`,
     });
   };
 
@@ -114,23 +100,24 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
 
           const newVendorMap: VendorMap = {};
           const importedMedicines: Medicine[] = json.map((row, index) => {
-            if (row.name && row.vendor) {
-              newVendorMap[row.name.toLowerCase()] = row.vendor;
+            const medicineName = row['Item Name / Description'] || 'N/A';
+            const vendorName = row['Vendor Name'] || 'N/A';
+            if (medicineName !== 'N/A' && vendorName !== 'N/A') {
+              newVendorMap[medicineName.toLowerCase()] = vendorName;
             }
             return {
-                id: row.id || `MED_IMPORT_${Date.now()}_${index}`,
-                name: row.name || 'N/A',
-                description: row.description || '',
-                vendor: row.vendor || 'N/A',
-                quantity: !isNaN(Number(row.quantity)) ? Number(row.quantity) : 0,
-                price: !isNaN(Number(row.price)) ? Number(row.price) : 0,
-                expiryDate: row.expiryDate instanceof Date ? row.expiryDate.toISOString().split('T')[0] : (row.expiryDate || 'N/A'),
+                id: (row['Sr No'] || `IMPORT_${Date.now()}_${index}`).toString(),
+                name: medicineName,
+                description: row['Description'] || '',
+                vendor: vendorName,
+                requiredQuantity: row['Required Quantity'] || '',
+                urgency: row['Urgency'] || 'Normal',
+                remarks: row['Remarks'] || '',
             };
           });
 
           setInventoryData(importedMedicines);
           setVendorMap(prevMap => ({ ...prevMap, ...newVendorMap }));
-          setCurrentPage(1);
 
           toast({
             title: "Import Successful",
@@ -159,7 +146,7 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
       setInventoryData(prevData => prevData.map(item => item.id === medicine.id ? medicine : item));
     } else {
       // Add
-      const newMedicine = { ...medicine, id: `MED${Date.now()}` };
+      const newMedicine = { ...medicine, id: `${inventoryData.length + 1}` };
       setInventoryData(prevData => [newMedicine, ...prevData]);
     }
   };
@@ -178,7 +165,6 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setCurrentPage(1);
                 }}
               />
             </div>
@@ -198,33 +184,27 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead className="hidden md:table-cell">Vendor</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead className="text-right hidden md:table-cell">Price</TableHead>
-                  <TableHead className="hidden lg:table-cell">Expiry Date</TableHead>
+                  <TableHead className="w-[80px]">Sr No</TableHead>
+                  <TableHead>Item Name / Description</TableHead>
+                  <TableHead>Vendor Name</TableHead>
+                  <TableHead>Required Quantity</TableHead>
+                  <TableHead>Urgency</TableHead>
+                  <TableHead>Remarks</TableHead>
                   <TableHead>
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {paginatedData.length > 0 ? (
-                  paginatedData.map((item) => (
+                {filteredData.length > 0 ? (
+                  filteredData.map((item, index) => (
                     <TableRow key={item.id}>
+                      <TableCell>{index + 1}</TableCell>
                       <TableCell className="font-medium">{item.name}</TableCell>
-                      <TableCell className="hidden md:table-cell">{item.vendor}</TableCell>
-                      <TableCell className="text-right">
-                        {item.quantity < 100 ? (
-                          <Badge variant={item.quantity <= 0 ? "destructive" : "secondary"}>{item.quantity}</Badge>
-                        ) : (
-                          item.quantity
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right hidden md:table-cell">
-                        ${item.price.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="hidden lg:table-cell">{item.expiryDate}</TableCell>
+                      <TableCell>{item.vendor}</TableCell>
+                      <TableCell>{item.requiredQuantity}</TableCell>
+                      <TableCell>{item.urgency}</TableCell>
+                      <TableCell>{item.remarks}</TableCell>
                       <TableCell>
                         <div className="flex justify-end">
                           <DropdownMenu>
@@ -272,38 +252,13 @@ export function InventoryTable({ initialData }: { initialData: Medicine[] }) {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-24 text-center">
+                    <TableCell colSpan={7} className="h-24 text-center">
                       No results found.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-          </div>
-          <div className="flex items-center justify-between pt-4">
-            <div className="text-xs text-muted-foreground">
-              Page {totalPages > 0 ? currentPage : 0} of {totalPages}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
-                disabled={currentPage === totalPages || totalPages === 0}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
           </div>
         </CardContent>
       </Card>

@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import React from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -25,16 +26,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Medicine } from "@/lib/types";
 import { useToast } from "@/hooks/use-toast";
-import React from "react";
 
 const formSchema = z.object({
   id: z.string(),
   name: z.string().min(3, "Name must be at least 3 characters."),
   description: z.string().optional(),
   vendor: z.string().min(2, "Vendor is required."),
-  quantity: z.coerce.number().int().positive("Quantity must be a positive number."),
-  price: z.coerce.number().positive("Price must be a positive number."),
-  expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expiry date must be in YYYY-MM-DD format."),
+  requiredQuantity: z.union([z.string(), z.number()]).optional(),
+  urgency: z.string().optional(),
+  remarks: z.string().optional(),
 });
 
 type MedicineFormDialogProps = {
@@ -56,9 +56,9 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
       name: "",
       description: "",
       vendor: "",
-      quantity: 0,
-      price: 0,
-      expiryDate: "",
+      requiredQuantity: "",
+      urgency: "Normal",
+      remarks: "",
     }
   });
 
@@ -78,9 +78,9 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
           name: medicine.name,
           description: medicine.description,
           vendor: medicine.vendor,
-          quantity: medicine.quantity,
-          price: medicine.price,
-          expiryDate: medicine.expiryDate,
+          requiredQuantity: medicine.requiredQuantity,
+          urgency: medicine.urgency,
+          remarks: medicine.remarks,
         });
       } else {
         form.reset({
@@ -88,16 +88,22 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
           name: "",
           description: "",
           vendor: "",
-          quantity: 0,
-          price: 0,
-          expiryDate: new Date().toISOString().split('T')[0],
+          requiredQuantity: "",
+          urgency: "Normal",
+          remarks: "",
         });
       }
     }
   }, [medicine, open, form]);
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    onSave(values);
+    const dataToSave = {
+      ...values,
+      requiredQuantity: values.requiredQuantity || '',
+      urgency: values.urgency || 'Normal',
+      remarks: values.remarks || '',
+    };
+    onSave(dataToSave);
     toast({
       title: `Success: ${isEditMode ? 'Updated' : 'Created'}`,
       description: `Medicine "${values.name}" has been successfully ${isEditMode ? 'updated' : 'added'}.`,
@@ -109,7 +115,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle className="font-headline">{isEditMode ? "Edit Medicine" : "Add New Medicine"}</DialogTitle>
+          <DialogTitle className="font-headline">{isEditMode ? "Edit Item" : "Add New Item"}</DialogTitle>
           <DialogDescription>
             {isEditMode ? `Editing details for ${medicine?.name}.` : 'Fill in the details for the new item.'}
           </DialogDescription>
@@ -121,7 +127,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel>Item Name</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g., Paracetamol 500mg" {...field} />
                   </FormControl>
@@ -142,62 +148,60 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, vendorMap = {
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="vendor"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Vendor Name</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Pharma Inc." {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
-                name="vendor"
+                name="requiredQuantity"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Vendor</FormLabel>
+                    <FormLabel>Required Quantity</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., Pharma Inc." {...field} />
+                      <Input type="text" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              <FormField
+               <FormField
                 control={form.control}
-                name="quantity"
+                name="urgency"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Quantity</FormLabel>
+                    <FormLabel>Urgency</FormLabel>
                     <FormControl>
-                      <Input type="number" {...field} />
+                      <Input {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="price"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Price ($)</FormLabel>
-                    <FormControl>
-                      <Input type="number" step="0.01" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="expiryDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Expiry Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <FormField
+              control={form.control}
+              name="remarks"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Remarks</FormLabel>
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button type="submit" disabled={form.formState.isSubmitting}>

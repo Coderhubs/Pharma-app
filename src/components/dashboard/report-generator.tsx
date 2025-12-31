@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useActionState } from "react";
 import { z } from "zod";
 import { Bot, Sparkles, FileText, Loader2 } from "lucide-react";
+import React from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,8 +27,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { generateDemandReport, GenerateDemandReportOutput } from "@/ai/flows/generate-demand-report";
-import React from "react";
 import { useToast } from "@/hooks/use-toast";
+import type { Medicine } from "@/lib/types";
 
 const formSchema = z.object({
   salesData: z.string().min(10, {
@@ -35,18 +36,6 @@ const formSchema = z.object({
   }),
   reportType: z.enum(["low-stock", "vendor-summary", "product-trends"]),
 });
-
-const exampleSalesData = JSON.stringify(
-  [
-    { medicineName: 'Paracetamol 500mg', quantitySold: 120, date: '2024-05-01' },
-    { medicineName: 'Ibuprofen 200mg', quantitySold: 80, date: '2024-05-01' },
-    { medicineName: 'Amoxicillin 250mg', quantitySold: 30, date: '2024-05-02' },
-    { medicineName: 'Vitamin D3 1000IU', quantitySold: 200, date: '2024-05-03' },
-    { medicineName: 'Cetirizine 10mg', quantitySold: 5, date: '2024-05-04' },
-  ],
-  null,
-  2
-);
 
 type ActionState = {
     data: GenerateDemandReportOutput | null;
@@ -57,13 +46,45 @@ export function ReportGenerator() {
   const { toast } = useToast();
   const [generatedReport, setGeneratedReport] = React.useState<string | null>(null);
 
+  const getInventoryData = () => {
+    if (typeof window === 'undefined') return "[]";
+    const savedData = localStorage.getItem('pharmacyAppData');
+    if (savedData) {
+      try {
+        const parsedData: { sheets: { [key: string]: Medicine[] } } = JSON.parse(savedData);
+        const allItems = Object.values(parsedData.sheets).flat();
+        
+        // Adapt the inventory data to something the AI can analyze as "sales".
+        // We'll use 'requiredQuantity' as a proxy for sales velocity or demand.
+        const salesData = allItems.map(item => ({
+            medicineName: item.name,
+            requiredQuantity: item.requiredQuantity,
+            vendor: item.vendor,
+            urgency: item.urgency,
+            remarks: item.remarks
+        }));
+
+        return JSON.stringify(salesData, null, 2);
+      } catch (e) {
+        console.error("Failed to parse inventory data from localStorage", e);
+        return "[]";
+      }
+    }
+    return "[]";
+  };
+  
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      salesData: exampleSalesData,
+      salesData: "", // Will be set in useEffect
       reportType: "product-trends",
     },
   });
+
+  React.useEffect(() => {
+    form.setValue('salesData', getInventoryData());
+  }, [form]);
+
 
   const [state, formAction, isPending] = useActionState<ActionState, FormData>(
     async (previousState, formData) => {
@@ -74,8 +95,6 @@ export function ReportGenerator() {
       
       const validation = formSchema.safeParse(values);
       if (!validation.success) {
-        // This is a simple way to show validation errors.
-        // A more robust solution might involve mapping errors to form fields.
         const errorMessage = validation.error.errors.map(e => e.message).join(', ');
         toast({
             variant: "destructive",
@@ -125,16 +144,16 @@ export function ReportGenerator() {
                 name="salesData"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Sales Data (JSON)</FormLabel>
+                    <FormLabel>Inventory Data (from all sheets)</FormLabel>
                     <FormControl>
                       <Textarea
-                        placeholder="Paste your sales data here"
+                        placeholder="Your inventory data will be loaded here..."
                         className="h-48 font-code text-xs"
                         {...field}
                       />
                     </FormControl>
                     <FormDescription>
-                      Provide sales data including medicine name, quantity, and date.
+                      This data is automatically loaded from all your inventory sheets.
                     </FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -166,13 +185,18 @@ export function ReportGenerator() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" className="w-full font-bold" disabled={isPending}>
-                {isPending ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
-                ) : (
-                    <><Sparkles className="mr-2 h-4 w-4" /> Generate Report</>
-                )}
-              </Button>
+               <div className="flex items-center gap-4">
+                 <Button type="submit" className="w-full font-bold" disabled={isPending}>
+                    {isPending ? (
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Generating...</>
+                    ) : (
+                        <><Sparkles className="mr-2 h-4 w-4" /> Generate Report</>
+                    )}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => form.setValue('salesData', getInventoryData())}>
+                    Refresh Data
+                  </Button>
+               </div>
             </form>
           </Form>
         </CardContent>

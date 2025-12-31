@@ -14,7 +14,7 @@ import {z} from 'genkit';
 const GenerateDemandReportInputSchema = z.object({
   salesData: z
     .string()
-    .describe("Sales data in JSON format. Should include medicine name, quantity sold, and date of sale."),
+    .describe("Inventory data in JSON format. This contains an array of medicine objects, including fields like 'medicineName', 'requiredQuantity', 'vendor', and 'urgency'."),
   reportType: z
     .enum(['low-stock', 'vendor-summary', 'product-trends'])
     .describe('The type of demand report to generate.'),
@@ -22,7 +22,7 @@ const GenerateDemandReportInputSchema = z.object({
 export type GenerateDemandReportInput = z.infer<typeof GenerateDemandReportInputSchema>;
 
 const GenerateDemandReportOutputSchema = z.object({
-  report: z.string().describe('The generated demand report with insights into product trends.'),
+  report: z.string().describe('The generated demand report with insights into product trends based on the inventory data.'),
 });
 export type GenerateDemandReportOutput = z.infer<typeof GenerateDemandReportOutputSchema>;
 
@@ -34,15 +34,17 @@ const prompt = ai.definePrompt({
   name: 'generateDemandReportPrompt',
   input: {schema: GenerateDemandReportInputSchema},
   output: {schema: GenerateDemandReportOutputSchema},
-  prompt: `You are an AI assistant designed to generate demand reports for a pharmacy.
+  prompt: `You are an AI assistant for a pharmacy inventory management system. Your task is to analyze inventory data and generate a demand report.
 
-You will analyze the provided sales data and generate a report based on the specified report type.
+You will analyze the provided inventory data and generate a report based on the specified report type. The 'requiredQuantity' can be interpreted as a proxy for demand or sales velocity.
 
-Sales Data: {{{salesData}}}
+Inventory Data: {{{salesData}}}
 Report Type: {{{reportType}}}
 
-Based on the sales data, generate a concise and informative report that provides insights into product trends.
-The report should be easy to understand and highlight key findings related to the specified report type.
+Based on the inventory data, generate a concise and informative report. The report should be easy to understand and highlight key findings related to the specified report type.
+For 'product-trends', analyze which items have high 'requiredQuantity'.
+For 'low-stock', identify items that might need reordering (you can assume a threshold, e.g., requiredQuantity > 50 is high demand).
+For 'vendor-summary', group items by vendor and summarize their demand.
 `,
 });
 

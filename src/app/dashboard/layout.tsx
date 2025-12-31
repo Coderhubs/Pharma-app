@@ -1,7 +1,7 @@
 "use client"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, LogOut } from "lucide-react";
+import { LayoutDashboard, LogOut, Bot } from "lucide-react";
 
 import {
   SidebarProvider,
@@ -26,6 +26,17 @@ export default function DashboardLayout({
 }) {
   const pathname = usePathname();
 
+  const getPageTitle = () => {
+    switch (pathname) {
+      case '/dashboard':
+        return 'Inventory Dashboard';
+      case '/dashboard/demand-report':
+        return 'Demand Report';
+      default:
+        return 'Dashboard';
+    }
+  }
+
   return (
     <SidebarProvider>
       <Sidebar>
@@ -48,6 +59,18 @@ export default function DashboardLayout({
                 <Link href="/dashboard">
                   <LayoutDashboard />
                   <span>Inventory</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                tooltip="Demand Report"
+                isActive={pathname === "/dashboard/demand-report"}
+              >
+                <Link href="/dashboard/demand-report">
+                  <Bot />
+                  <span>Demand Report</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
@@ -75,7 +98,7 @@ export default function DashboardLayout({
         <header className="flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-6 sticky top-0 z-10 md:h-16">
           <SidebarTrigger className="md:hidden" />
           <h1 className="text-xl font-semibold font-headline">
-            Inventory Dashboard
+            {getPageTitle()}
           </h1>
         </header>
         <main className="flex-1 p-4 md:p-6">{children}</main>
